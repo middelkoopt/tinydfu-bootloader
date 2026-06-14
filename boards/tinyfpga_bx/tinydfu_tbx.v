@@ -51,21 +51,23 @@ module tinydfu_tbx (
     //////////////////////////
     // Reset and Multiboot
     //////////////////////////
-    reg user_bootmode = 1'b0;
     reg [15:0] reset_delay = 12000;
-    reg [31:0] boot_delay = (12000000 * 3); // Give the user 3 seconds to enumerate USB.
+    reg [31:0] boot_delay = (12000000 * 30);
     wire dfu_detach;
     always @(posedge clk) begin
-        // Stay in the bootloader if USB enumeration completes before boot_delay times out.
         if (clk_locked && reset_delay) reset_delay <= reset_delay - 1;
         if (clk_locked && boot_delay) boot_delay <= boot_delay - 1;
-        if (dfu_detach) user_bootmode <= 1'b1;
     end
-  
+
+    // Boot to slot 1 (0x028000) on dfu_detach (fires when dfu-util -R issues USB reset
+    // after download) or on timeout (boots whatever user design was previously in slot).
+    // Bug #3 fix: dfu_detach must trigger warm-boot, not inhibit it. The original
+    // user_bootmode flag clamped BOOT=0 permanently once detach fired, so the board
+    // never rebooted after a successful DFU write.
     SB_WARMBOOT warmboot_inst (
         .S1(1'b0),
         .S0(1'b1),
-        .BOOT(~user_bootmode && (boot_delay == 0))
+        .BOOT(dfu_detach || (boot_delay == 0))
     );
 
     //////////////////////////
