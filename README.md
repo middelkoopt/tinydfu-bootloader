@@ -1,5 +1,31 @@
 # TinyDFU Bootloader
 
+## This fork: branch `bx`
+
+Branch `bx` adds two fixes to the TinyFPGA BX target
+(`boards/tinyfpga_bx/tinydfu_tbx.v`) on top of upstream `12dfb55`. Nothing else
+changes: other boards and `usb/` are as upstream.
+
+1. **Warm boot after download.** Upstream latched a flag on `dfu_detach` that
+   held `SB_WARMBOOT`'s BOOT input low for good, so `dfu-util -R` never started
+   the new design. BOOT now follows `dfu_detach`.
+2. **No auto-boot timer.** The 3-second boot countdown ran during transfers and
+   cut off slow downloads (seen on macOS). Power-on now stays in the bootloader
+   until `dfu-util -R` or `-e`.
+
+With these, tinydfu works as the BX's cold-boot bootloader in place of the
+original TinyFPGA bootloader. It has run that way on my board since June 2026:
+
+    dfu-util -a 0 -D design.bin -R   # flash the user slot (0x028000) and boot it
+    dfu-util -a 0 -e                 # boot the design already in flash
+
+Always pass `-a 0`. The device has six DFU alt settings, and alt 2 is the
+bootloader itself: a bad write there needs an SPI programmer to recover.
+
+Replacing the original bootloader is one-way. I did it from
+`boards/tinyfpga_bx` while the original bootloader was running:
+`tinyprog --pyserial -a 0 -p tinydfu_tbx.bin`.
+
 ## Origins
 
 Luke Valenti's USB module, as adapted by Lawrie Griffiths and others.  Luke's code was created with the purpose of providing a "bit banged" USB port to SPI bridge for his (awesome) TinyFPGA boards.
